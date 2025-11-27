@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "projects": {
+    "app": {
+      "projectType": "application",
+      "architect": {
+        "build": {
+          "options": {
+            "outputPath": "dist"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,64 @@
+        name: CI/CD Build & Deploy
+
+        on:
+          push:
+            branches:
+              - main
+
+        jobs:
+          build-and-push:
+            runs-on: ubuntu-latest
+
+            steps:
+              - name: Checkout
+                uses: actions/checkout@v4
+
+              - name: Set up QEMU
+                uses: docker/setup-qemu-action@v2
+
+              - name: Set up Docker Buildx
+                uses: docker/setup-buildx-action@v2
+
+              - name: Login to Docker Hub
+                uses: docker/login-action@v2
+                with:
+                  username: ${{ secrets.DOCKERHUB_USERNAME }}
+                  password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+              - name: Build and push backend
+                uses: docker/build-push-action@v5
+                with:
+                  context: ./backend
+                  file: ./backend/Dockerfile
+                  push: true
+                  tags: ${{ secrets.DOCKERHUB_USERNAME }}/mean-backend:latest
+
+              - name: Build and push frontend
+                uses: docker/build-push-action@v5
+                with:
+                  context: ./frontend
+                  file: ./frontend/Dockerfile
+                  push: true
+                  tags: ${{ secrets.DOCKERHUB_USERNAME }}/mean-frontend:latest
+
+          deploy:
+            needs: build-and-push
+            runs-on: ubuntu-latest
+            steps:
+              - name: Deploy to VM via SSH
+                uses: appleboy/ssh-action@v0.1.7
+                with:
+                  host: ${{ secrets.VM_SSH_HOST }}
+                  username: ${{ secrets.VM_SSH_USER }}
+                  key: ${{ secrets.VM_SSH_KEY }}
+                  port: ${{ secrets.VM_SSH_PORT }}
+                  script: |
+                    mkdir -p ~/crud-dd-deploy
+                    cd ~/crud-dd-deploy
+                    # write docker-compose (overwrite)
+                    cat > docker-compose.yml <<'EOF'
+    version: '3.8'
+EOF
+                    docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" -p "${{ secrets.DOCKERHUB_TOKEN }}"
+                    docker compose pull
+                    docker compose up -d --remove-orphans
